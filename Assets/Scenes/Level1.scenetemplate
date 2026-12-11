@@ -16,7 +16,17 @@ MonoBehaviour:
   templateName: 
   description: 
   preview: {fileID: 0}
-  dependencies: []
+  dependencies:
+  - dependency: {fileID: 2100000, guid: 6048977b6959a7d4ca4aa0e1d87de510, type: 2}
+    instantiationMode: 0
+  - dependency: {fileID: 2100000, guid: 0937711a0a945e24b83e642a30bd7b96, type: 2}
+    instantiationMode: 0
+  - dependency: {fileID: 2100000, guid: eb5ac94d5d12e36418a26e6bbdb71cd6, type: 2}
+    instantiationMode: 0
+  - dependency: {fileID: 2100000, guid: 843ecebe417c27b4a9923ec9f6ef8ead, type: 2}
+    instantiationMode: 0
+  - dependency: {fileID: 2100000, guid: c78256284a38ad54a900241c8cc5a605, type: 2}
+    instantiationMode: 0
   templatePipeline: {fileID: 0}
   badge: {fileID: 0}
   addToDefaults: 0
