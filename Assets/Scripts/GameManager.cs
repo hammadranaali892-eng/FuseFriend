@@ -22,15 +22,21 @@ public class GameManager : MonoBehaviour
     float fuseLeft;
     int explosions;
     Vector3 bigScale;
+    Color bigColor;
     LineRenderer arc;
+    Coroutine fuseRoutine;
+    string status;
+    float statusTime;
 
     public BombController Active => active;
     public bool Merged => merged;
+    public bool FuseLit => fuseLit;
     public int Explosions => explosions;
 
     void Start()
     {
         bigScale = big.transform.localScale;
+        bigColor = big.GetComponent<Renderer>().material.color;
         big.gameObject.SetActive(false);
         Select(red);
         BuildArc();
@@ -61,8 +67,16 @@ public class GameManager : MonoBehaviour
         return Vector3.Distance(red.transform.position, blue.transform.position) <= mergeDistance;
     }
 
+    public void ShowMessage(string m, float seconds)
+    {
+        status = m;
+        statusTime = seconds;
+    }
+
     void Update()
     {
+        if (statusTime > 0f) statusTime -= Time.deltaTime;
+
         if (Input.GetKeyDown(KeyCode.R))
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
 
@@ -74,7 +88,7 @@ public class GameManager : MonoBehaviour
         else if (!fuseLit)
         {
             if (Input.GetKeyDown(KeyCode.F)) Split(big.transform.position);
-            if (Input.GetKeyDown(KeyCode.Space)) StartCoroutine(LightFuse());
+            if (Input.GetKeyDown(KeyCode.Space)) fuseRoutine = StartCoroutine(LightFuse());
             if (Input.GetKey(KeyCode.W)) launchAngle = Mathf.Min(85f, launchAngle + 60f * Time.deltaTime);
             if (Input.GetKey(KeyCode.S)) launchAngle = Mathf.Max(5f, launchAngle - 60f * Time.deltaTime);
         }
@@ -85,7 +99,6 @@ public class GameManager : MonoBehaviour
         DrawArc();
     }
 
-    // Dotted-style aim arc: shows where the bombs will fly
     void DrawArc()
     {
         if (!merged)
@@ -144,24 +157,37 @@ public class GameManager : MonoBehaviour
     IEnumerator LightFuse()
     {
         fuseLit = true;
-        big.isActive = false;       // the bomb stands still while the fuse burns
+        big.isActive = false;
         fuseLeft = fuseTime;
 
-        // the bomb flashes faster and faster as the fuse burns down
         Renderer r = big.GetComponent<Renderer>();
-        Color original = r.material.color;
         float t = 0f;
 
         while (fuseLeft > 0f)
         {
             fuseLeft -= Time.deltaTime;
             t += Time.deltaTime * (6f + (1f - fuseLeft / fuseTime) * 18f);
-            r.material.color = Color.Lerp(original, Color.white, (Mathf.Sin(t) + 1f) * 0.5f);
+            r.material.color = Color.Lerp(bigColor, Color.white, (Mathf.Sin(t) + 1f) * 0.5f);
             yield return null;
         }
 
-        r.material.color = original;
+        r.material.color = bigColor;
         Explode();
+    }
+
+    // Called by Water when the burning bomb touches it
+    public void Extinguish()
+    {
+        if (!fuseLit) return;
+
+        if (fuseRoutine != null) StopCoroutine(fuseRoutine);
+        fuseLit = false;
+        fuseLeft = 0f;
+
+        big.GetComponent<Renderer>().material.color = bigColor;
+        big.isActive = true;
+
+        ShowMessage("The water put out the fuse!", 2f);
     }
 
     void Explode()
@@ -178,11 +204,14 @@ public class GameManager : MonoBehaviour
         red.Launch(launch);
         blue.Launch(launch);
 
-        // destroy breakable walls near the blast
-        foreach (Collider c in Physics.OverlapSphere(p, blastRadius))
+        foreach (Collider c in Physics.OverlapSphere(p, blastRadius, ~0, QueryTriggerInteraction.Ignore))
         {
-            BreakableWall w = c.GetComponent<BreakableWall>();
-            if (w != null) Destroy(w.gameObject);
+            BreakableWall w = c.GetComponentInParent<BreakableWall>();
+            if (w != null)
+            {
+                Debug.Log("Broke wall: " + w.name);
+                Destroy(w.gameObject);
+            }
         }
 
         if (cam != null) cam.Shake(0.6f, 0.5f);
@@ -203,6 +232,15 @@ public class GameManager : MonoBehaviour
         t.localScale = target;
     }
 
+    void OnDrawGizmos()
+    {
+        if (big != null && big.gameObject.activeInHierarchy)
+        {
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawWireSphere(big.transform.position, blastRadius);
+        }
+    }
+
     // Temporary text. We replace this with proper UI in Stage 8.
     void OnGUI()
     {
@@ -218,6 +256,9 @@ public class GameManager : MonoBehaviour
         s.normal.textColor = Color.white;
 
         if (msg != null) GUI.Label(new Rect(0, 20, Screen.width, 50), msg, s);
+
+        if (statusTime > 0f)
+            GUI.Label(new Rect(0, 110, Screen.width, 50), status, s);
 
         s.fontSize = 20;
         s.alignment = TextAnchor.UpperRight;
