@@ -47,7 +47,13 @@ public class BombController : MonoBehaviour
             else return;
         }
 
-        if (!isActive) return;
+        if (!isActive)
+{
+    // an inactive bomb that is standing on something should not slide
+    if (IsGrounded())
+        Velocity = new Vector3(0f, Velocity.y, 0f);
+    return;
+}
 
         float x = Input.GetAxisRaw("Horizontal");
         if (x != 0f) Facing = Mathf.Sign(x);
