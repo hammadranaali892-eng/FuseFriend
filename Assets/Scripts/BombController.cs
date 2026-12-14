@@ -4,10 +4,11 @@ public class BombController : MonoBehaviour
 {
     public bool isActive = false;
     public float moveSpeed = 5f;
-    public float jumpForce = 7f;
+    public float jumpForce = 8f;
 
     [HideInInspector] public float Facing = 1f;
     float lockTimer = 0f;
+    bool launched = false;
     Rigidbody rb;
 
     Rigidbody RB
@@ -17,14 +18,12 @@ public class BombController : MonoBehaviour
             if (rb == null)
             {
                 rb = GetComponent<Rigidbody>();
-                // keep the bomb on a 2D plane
                 rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
             }
             return rb;
         }
     }
 
-    // Works in both old Unity (velocity) and Unity 6 (linearVelocity)
     public Vector3 Velocity
     {
 #if UNITY_6000_0_OR_NEWER
@@ -36,9 +35,18 @@ public class BombController : MonoBehaviour
 #endif
     }
 
+    void OnEnable() { launched = false; }
+
     void Update()
     {
-        if (lockTimer > 0f) { lockTimer -= Time.deltaTime; return; }
+        // after an explosion, no steering until the bomb has landed
+        if (launched)
+        {
+            lockTimer -= Time.deltaTime;
+            if (lockTimer <= 0f && IsGrounded()) launched = false;
+            else return;
+        }
+
         if (!isActive) return;
 
         float x = Input.GetAxisRaw("Horizontal");
@@ -57,11 +65,11 @@ public class BombController : MonoBehaviour
         return Physics.Raycast(transform.position, Vector3.down, dist, ~0, QueryTriggerInteraction.Ignore);
     }
 
-    // Used by the explosion later
     public void Launch(Vector3 impulse)
     {
         Velocity = Vector3.zero;
         RB.AddForce(impulse, ForceMode.Impulse);
-        lockTimer = 1f; // no steering for 1 second after launch
+        launched = true;
+        lockTimer = 0.4f;
     }
 }
